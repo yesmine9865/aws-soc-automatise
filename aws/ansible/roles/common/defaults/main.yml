@@ -1,0 +1,4 @@
+---
+common_timezone: Africa/Tunis
+common_admin_user: adminops
+common_admin_key: "{{ lookup('ansible.builtin.file', '~/.ssh/cloud-lab.pub') }}"

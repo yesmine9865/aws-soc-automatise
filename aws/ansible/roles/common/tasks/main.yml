@@ -1,0 +1,36 @@
+---
+- name: Mettre a jour les paquets
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    upgrade: safe
+
+- name: Regler le fuseau horaire
+  community.general.timezone:
+    name: "{{ common_timezone }}"
+
+- name: Creer l'utilisateur d'administration
+  ansible.builtin.user:
+    name: "{{ common_admin_user }}"
+    shell: /bin/bash
+    groups: sudo
+    append: true
+
+- name: Installer sa cle SSH
+  ansible.posix.authorized_key:
+    user: "{{ common_admin_user }}"
+    key: "{{ common_admin_key }}"
+
+- name: Autoriser sudo sans mot de passe pour cet utilisateur
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ common_admin_user }}"
+    content: "{{ common_admin_user }} ALL=(ALL) NOPASSWD:ALL\n"
+    mode: "0440"
+    validate: visudo -cf %s
+
+- name: Durcir SSH
+  ansible.builtin.template:
+    src: sshd.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-durcissement.conf
+    mode: "0644"
+  notify: Redemarrer SSH

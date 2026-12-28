@@ -1,0 +1,48 @@
+---
+- name: Installer Nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Demander un jeton au service de metadonnees AWS
+  ansible.builtin.uri:
+    url: http://169.254.169.254/latest/api/token
+    method: PUT
+    headers:
+      X-aws-ec2-metadata-token-ttl-seconds: "60"
+    return_content: true
+    timeout: 3
+  register: nginx_token
+  failed_when: false
+  changed_when: false
+
+- name: Lire la zone de disponibilite
+  ansible.builtin.uri:
+    url: http://169.254.169.254/latest/meta-data/placement/availability-zone
+    headers:
+      X-aws-ec2-metadata-token: "{{ nginx_token.content }}"
+    return_content: true
+    timeout: 3
+  register: nginx_zone
+  when: nginx_token.status == 200
+
+- name: Deployer la page d'accueil
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: /var/www/html/index.html
+    mode: "0644"
+
+- name: Masquer la version de Nginx
+  ansible.builtin.copy:
+    dest: /etc/nginx/conf.d/securite.conf
+    content: "server_tokens off;\n"
+    mode: "0644"
+  notify: Recharger Nginx
+
+- name: Activer et demarrer Nginx
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

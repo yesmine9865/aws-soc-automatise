@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Cloud Lab</title>
+</head>
+<body>
+  <h1>Projet Cloud : AWS + SOC</h1>
+  <p>Serveur : <strong>{{ ansible_facts['hostname'] }}</strong></p>
+  <p>Zone : <strong>{{ nginx_zone.content | default('lab local') }}</strong></p>
+</body>
+</html>
