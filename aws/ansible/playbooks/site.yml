@@ -5,8 +5,15 @@
   roles:
     - common
 
+- name: Configurer le pare-feu
+  hosts: firewall
+  become: true
+  roles:
+    - firewall
+
 - name: Configurer les serveurs web
   hosts: web
   become: true
   roles:
     - nginx
+    - app

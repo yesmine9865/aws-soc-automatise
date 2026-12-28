@@ -1,0 +1,43 @@
+#!/usr/sbin/nft -f
+# Gere par Ansible
+flush ruleset
+
+define WAN = "{{ ansible_facts['default_ipv4']['interface'] }}"
+define SITE = {{ lb_ip }}
+
+table inet filtre {
+  # Trafic destine au pare-feu lui-meme
+  chain input {
+    type filter hook input priority filter; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    iif "lo" accept
+    meta l4proto { icmp, ipv6-icmp } accept
+    udp dport 68 accept
+    tcp dport 22 accept
+    limit rate 5/minute log prefix "FW-INPUT-DROP "
+  }
+
+  # Trafic qui traverse le pare-feu
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    iifname $WAN ip daddr $SITE tcp dport 80 ct status dnat accept
+    limit rate 5/minute log prefix "FW-FORWARD-DROP "
+  }
+}
+
+table ip nat {
+  # Redirection du site vers le reseau prive
+  chain prerouting {
+    type nat hook prerouting priority dstnat; policy accept;
+    iifname $WAN fib daddr type local tcp dport 80 dnat to $SITE
+  }
+
+  # Les reponses doivent repasser par le pare-feu
+  chain postrouting {
+    type nat hook postrouting priority srcnat; policy accept;
+    ip daddr $SITE tcp dport 80 masquerade
+  }
+}

@@ -1,0 +1,61 @@
+---
+- name: Installer le client PostgreSQL
+  ansible.builtin.apt:
+    name: postgresql-client
+    state: present
+
+- name: Enregistrer le serveur dans la base
+  ansible.builtin.command:
+    cmd: psql -v ON_ERROR_STOP=1 -q -t -A
+    stdin: |
+      SET client_min_messages = warning;
+      CREATE TABLE IF NOT EXISTS serveurs (nom text PRIMARY KEY, ajoute_le timestamptz DEFAULT now());
+      INSERT INTO serveurs (nom) VALUES ('{{ ansible_facts['hostname'] }}') ON CONFLICT DO NOTHING RETURNING 'AJOUTE';
+  environment: &connexion
+    PGHOST: "{{ db_host }}"
+    PGUSER: "{{ db_user }}"
+    PGPASSWORD: "{{ db_password }}"
+    PGDATABASE: "{{ db_name }}"
+    PGSSLMODE: require
+    PGCONNECT_TIMEOUT: "10"
+  register: app_insertion
+  changed_when: "'AJOUTE' in app_insertion.stdout"
+  throttle: 1
+
+- name: Lire les serveurs enregistres
+  ansible.builtin.command:
+    cmd: psql -t -A -c "SELECT nom FROM serveurs ORDER BY nom"
+  environment: *connexion
+  register: app_serveurs
+  changed_when: false
+
+- name: Afficher le resultat du test de base
+  ansible.builtin.debug:
+    msg: "Base joignable, serveurs enregistres : {{ app_serveurs.stdout_lines | join(', ') }}"
+
+- name: Tester le depot dans S3 (sur AWS seulement)
+  when: s3_bucket is defined
+  block:
+    - name: Installer AWS CLI
+      community.general.snap:
+        name: aws-cli
+        classic: true
+
+    - name: Preparer le fichier de preuve
+      ansible.builtin.copy:
+        dest: /var/tmp/preuve-s3.txt
+        content: "Depose par {{ ansible_facts['hostname'] }} avec son role IAM\n"
+        mode: "0644"
+
+    - name: Chercher le fichier dans le bucket
+      ansible.builtin.command:
+        cmd: /snap/bin/aws s3 ls s3://{{ s3_bucket }}/preuves/{{ ansible_facts['hostname'] }}.txt --region {{ aws_region }}
+      register: app_s3
+      failed_when: app_s3.rc not in [0, 1]
+      changed_when: false
+
+    - name: Deposer le fichier dans le bucket
+      ansible.builtin.command:
+        cmd: /snap/bin/aws s3 cp /var/tmp/preuve-s3.txt s3://{{ s3_bucket }}/preuves/{{ ansible_facts['hostname'] }}.txt --region {{ aws_region }}
+      when: app_s3.rc == 1
+      changed_when: true
