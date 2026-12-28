@@ -6,3 +6,4 @@
 tfplan
 *.pem
 .vault_pass
+aws/ansible/inventory.ini

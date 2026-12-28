@@ -22,3 +22,18 @@ output "site_public_ip" {
   description = "Adresse IP publique du site (pare-feu)"
   value       = aws_eip.firewall.public_ip
 }
+
+output "rds_endpoint" {
+  description = "Adresse privee de la base"
+  value       = aws_db_instance.postgres.address
+}
+
+output "s3_bucket" {
+  description = "Nom du bucket S3"
+  value       = aws_s3_bucket.assets.bucket
+}
+
+output "web_private_ips" {
+  description = "Adresses privees des serveurs web"
+  value       = sort(data.aws_instances.web.private_ips)
+}

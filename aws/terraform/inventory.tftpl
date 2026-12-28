@@ -1,0 +1,26 @@
+[bastion]
+bastion1 ansible_host=${bastion_ip}
+
+[firewall]
+fw1 ansible_host=${firewall_ip}
+
+[web]
+%{ for i, ip in web_ips ~}
+web${i + 1} ansible_host=${ip}
+%{ endfor ~}
+
+[prive:children]
+firewall
+web
+
+[prive:vars]
+ansible_ssh_common_args='-o ProxyCommand="ssh -i ~/.ssh/cloud-lab -o StrictHostKeyChecking=accept-new -W %h:%p ubuntu@${bastion_ip}"'
+
+[all:vars]
+ansible_user=ubuntu
+ansible_ssh_private_key_file=~/.ssh/cloud-lab
+lb_ip=${lb_ip}
+db_host=${db_host}
+db_user=${db_user}
+s3_bucket=${s3_bucket}
+aws_region=${aws_region}

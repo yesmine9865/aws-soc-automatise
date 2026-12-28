@@ -31,3 +31,32 @@ variable "ssh_public_key" {
   type        = string
   default     = "~/.ssh/cloud-lab.pub"
 }
+
+variable "db_username" {
+  description = "Administrateur PostgreSQL"
+  type        = string
+  default     = "dbadmin"
+}
+
+variable "db_password" {
+  description = "Mot de passe PostgreSQL, a passer par TF_VAR_db_password"
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_-]{12,64}$", var.db_password))
+    error_message = "12 a 64 caracteres : lettres, chiffres, tiret ou underscore."
+  }
+}
+
+variable "db_multi_az" {
+  description = "Replique RDS dans la seconde zone (bonus, double le cout)"
+  type        = bool
+  default     = false
+}
+
+variable "instance_profile_name" {
+  description = "Vide : creer un role IAM. Learner Lab : LabInstanceProfile"
+  type        = string
+  default     = ""
+}
