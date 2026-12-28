@@ -1,0 +1,51 @@
+---
+- name: Creer le dossier d'installation
+  ansible.builtin.file:
+    path: "{{ wazuh_dir }}"
+    state: directory
+    mode: "0700"
+
+- name: Telecharger l'assistant d'installation
+  ansible.builtin.get_url:
+    url: "https://packages.wazuh.com/{{ wazuh_branch }}/wazuh-install.sh"
+    dest: "{{ wazuh_dir }}/wazuh-install.sh"
+    mode: "0700"
+    force: false
+
+- name: Installer indexer, manager et dashboard (etape longue)
+  ansible.builtin.command:
+    cmd: bash wazuh-install.sh -a
+    chdir: "{{ wazuh_dir }}"
+    creates: /var/ossec/bin/wazuh-control
+  async: 3600
+  poll: 15
+
+- name: Bloquer les mises a jour automatiques de Wazuh
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop:
+    - wazuh-indexer
+    - wazuh-manager
+    - wazuh-dashboard
+    - filebeat
+
+- name: Verifier que les services tournent
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - wazuh-indexer
+    - wazuh-manager
+    - filebeat
+    - wazuh-dashboard
+
+- name: Attendre les ports de Wazuh
+  ansible.builtin.wait_for:
+    port: "{{ item }}"
+    timeout: 300
+  loop: [1514, 1515, 55000, 443]
+
+- name: Lire les versions installees
+  ansible.builtin.package_facts:

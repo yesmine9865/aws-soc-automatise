@@ -1,0 +1,71 @@
+---
+- name: Retrouver l'adresse et la version du serveur Wazuh
+  ansible.builtin.set_fact:
+    wazuh_adresse: "{{ hostvars[groups['wazuh'][0]]['ansible_host'] }}"
+    wazuh_version: "{{ hostvars[groups['wazuh'][0]]['ansible_facts']['packages']['wazuh-manager'][0]['version'] }}"
+
+- name: Installer la cle du depot Wazuh
+  ansible.builtin.get_url:
+    url: https://packages.wazuh.com/key/GPG-KEY-WAZUH
+    dest: /usr/share/keyrings/wazuh.asc
+    mode: "0644"
+    force: false
+
+- name: Ajouter le depot Wazuh
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/wazuh.list
+    content: "deb [signed-by=/usr/share/keyrings/wazuh.asc] https://packages.wazuh.com/4.x/apt/ stable main\n"
+    mode: "0644"
+  register: wazuh_depot
+
+- name: Installer l'agent dans la meme version que le serveur
+  ansible.builtin.apt:
+    name: "wazuh-agent={{ wazuh_version }}"
+    state: present
+    update_cache: "{{ wazuh_depot is changed }}"
+  environment:
+    WAZUH_MANAGER: "{{ wazuh_adresse }}"
+
+- name: Bloquer la mise a jour automatique de l'agent
+  ansible.builtin.dpkg_selections:
+    name: wazuh-agent
+    selection: hold
+
+- name: Verifier l'adresse du serveur dans la configuration
+  ansible.builtin.lineinfile:
+    path: /var/ossec/etc/ossec.conf
+    regexp: '^\s*<address>.*</address>'
+    line: "      <address>{{ wazuh_adresse }}</address>"
+  notify: Redemarrer l'agent
+
+- name: Surveiller les acces au site (serveurs web)
+  ansible.builtin.blockinfile:
+    path: /var/ossec/etc/ossec.conf
+    marker: "  <!-- {mark} ANSIBLE nginx -->"
+    insertbefore: '^</ossec_config>'
+    block: |2
+        <localfile>
+          <log_format>apache</log_format>
+          <location>/var/log/nginx/access.log</location>
+        </localfile>
+  when: "'web' in group_names"
+  notify: Redemarrer l'agent
+
+- name: Demarrer l'agent
+  ansible.builtin.systemd_service:
+    name: wazuh-agent
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Appliquer les changements en attente
+  ansible.builtin.meta: flush_handlers
+
+- name: Attendre la connexion au serveur
+  ansible.builtin.command:
+    cmd: grep "^status" /var/ossec/var/run/wazuh-agentd.state
+  register: wazuh_etat
+  until: wazuh_etat.stdout is search("'connected'")
+  retries: 24
+  delay: 5
+  changed_when: false

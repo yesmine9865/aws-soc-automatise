@@ -1,0 +1,13 @@
+---
+- name: Installer le serveur Wazuh
+  hosts: wazuh
+  become: true
+  roles:
+    - common
+    - wazuh_server
+
+- name: Installer les agents Wazuh
+  hosts: bastion:firewall:web
+  become: true
+  roles:
+    - wazuh_agent
