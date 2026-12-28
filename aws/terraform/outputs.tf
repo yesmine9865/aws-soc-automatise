@@ -12,3 +12,13 @@ output "nat_public_ip" {
   description = "Adresse IP publique du NAT Gateway"
   value       = aws_eip.nat.public_ip
 }
+
+output "bastion_public_ip" {
+  description = "Adresse IP publique du bastion"
+  value       = aws_instance.bastion.public_ip
+}
+
+output "site_public_ip" {
+  description = "Adresse IP publique du site (pare-feu)"
+  value       = aws_eip.firewall.public_ip
+}
