@@ -37,3 +37,8 @@ output "web_private_ips" {
   description = "Adresses privees des serveurs web"
   value       = sort(data.aws_instances.web.private_ips)
 }
+
+output "soc_private_ips" {
+  description = "Adresses privees de Wazuh et Shuffle"
+  value       = { for nom, vm in aws_instance.soc : nom => vm.private_ip }
+}

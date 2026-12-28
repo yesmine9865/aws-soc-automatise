@@ -22,5 +22,6 @@ resource "local_file" "inventory" {
     db_user     = var.db_username
     s3_bucket   = aws_s3_bucket.assets.bucket
     aws_region  = var.region
+    soc         = { for nom, vm in aws_instance.soc : nom => vm.private_ip }
   })
 }

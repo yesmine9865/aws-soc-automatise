@@ -129,6 +129,7 @@ resource "aws_autoscaling_group" "web" {
   vpc_zone_identifier = [aws_subnet.this["app-a"].id, aws_subnet.this["app-b"].id]
   target_group_arns   = [aws_lb_target_group.web.arn]
   health_check_type   = "EC2"
+  depends_on          = [aws_network_interface.fw_lan, aws_lb.web]
 
   launch_template {
     id      = aws_launch_template.web.id

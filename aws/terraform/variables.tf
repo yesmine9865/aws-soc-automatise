@@ -60,3 +60,21 @@ variable "instance_profile_name" {
   type        = string
   default     = ""
 }
+
+variable "soc_enabled" {
+  description = "Creer les machines Wazuh et Shuffle (false pour economiser)"
+  type        = bool
+  default     = true
+}
+
+variable "wazuh_instance_type" {
+  description = "Wazuh demande au moins 8 Go de RAM"
+  type        = string
+  default     = "t3.large"
+}
+
+variable "shuffle_instance_type" {
+  description = "Shuffle tourne dans Docker, 4 Go conseilles"
+  type        = string
+  default     = "t3.medium"
+}
