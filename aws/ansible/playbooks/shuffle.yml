@@ -1,0 +1,7 @@
+---
+- name: Installer Shuffle
+  hosts: shuffle
+  become: true
+  roles:
+    - common
+    - shuffle

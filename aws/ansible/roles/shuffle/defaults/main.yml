@@ -1,0 +1,6 @@
+---
+# Version figee du depot officiel Shuffle
+shuffle_commit: 9d11d6940e2507319a1340e5281e85ee25382bdb
+shuffle_dir: /opt/shuffle
+shuffle_heap: 1g
+shuffle_admin_user: admin

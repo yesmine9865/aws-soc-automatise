@@ -1,0 +1,13 @@
+# Gere par Ansible
+services:
+  opensearch:
+    environment:
+      - "OPENSEARCH_JAVA_OPTS=-Xms{{ shuffle_heap }} -Xmx{{ shuffle_heap }}"
+    ports: !override
+      - "127.0.0.1:9200:9200"
+  backend:
+    ports: !override
+      - "127.0.0.1:5001:5001"
+  orborus:
+    environment:
+      - SHUFFLE_SWARM_CONFIG=

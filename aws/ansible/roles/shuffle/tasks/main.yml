@@ -1,0 +1,73 @@
+---
+- name: Installer Docker et Compose
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-compose-v2
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Demarrer Docker
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Creer les dossiers de Shuffle
+  ansible.builtin.file:
+    path: "{{ shuffle_dir }}/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: ["", shuffle-apps, shuffle-files]
+
+- name: Creer le dossier de la base (utilisateur OpenSearch)
+  ansible.builtin.file:
+    path: "{{ shuffle_dir }}/shuffle-database"
+    state: directory
+    owner: "1000"
+    group: "1000"
+    mode: "0750"
+
+- name: Telecharger la configuration officielle
+  ansible.builtin.get_url:
+    url: "https://raw.githubusercontent.com/Shuffle/Shuffle/{{ shuffle_commit }}/{{ item }}"
+    dest: "{{ shuffle_dir }}/{{ item }}"
+    mode: "0600"
+    force: false
+  loop: [docker-compose.yml, .env]
+
+- name: Remplacer les identifiants par defaut
+  ansible.builtin.lineinfile:
+    path: "{{ shuffle_dir }}/.env"
+    regexp: "^{{ item.cle }}="
+    line: "{{ item.cle }}={{ item.valeur }}"
+  loop:
+    - { cle: SHUFFLE_OPENSEARCH_PASSWORD, valeur: "{{ vault_shuffle_db_password }}" }
+    - { cle: OPENSEARCH_INITIAL_ADMIN_PASSWORD, valeur: "{{ vault_shuffle_db_password }}" }
+    - { cle: SHUFFLE_DEFAULT_USERNAME, valeur: "{{ shuffle_admin_user }}" }
+    - { cle: SHUFFLE_DEFAULT_PASSWORD, valeur: "{{ vault_shuffle_admin_password }}" }
+    - { cle: TZ, valeur: "{{ common_timezone }}" }
+  no_log: true
+
+- name: Adapter Shuffle a une petite machine
+  ansible.builtin.template:
+    src: override.yml.j2
+    dest: "{{ shuffle_dir }}/docker-compose.override.yml"
+    mode: "0600"
+
+- name: Demarrer les conteneurs (premier lancement long)
+  community.docker.docker_compose_v2:
+    project_src: "{{ shuffle_dir }}"
+    services: [opensearch, backend, frontend, orborus]
+    pull: missing
+    build: never
+    state: present
+
+- name: Attendre l'interface web
+  ansible.builtin.uri:
+    url: http://127.0.0.1:3001
+  register: shuffle_web
+  until: shuffle_web.status == 200
+  retries: 60
+  delay: 10
