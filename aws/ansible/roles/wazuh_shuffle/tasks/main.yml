@@ -1,0 +1,19 @@
+---
+- name: Verifier l'identifiant du webhook
+  ansible.builtin.assert:
+    that: shuffle_hook_id is match('^webhook_[0-9a-f-]{36}$')
+    fail_msg: "shuffle_hook_id doit ressembler a webhook_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+
+- name: Envoyer les attaques par force brute SSH a Shuffle
+  ansible.builtin.blockinfile:
+    path: /var/ossec/etc/ossec.conf
+    marker: "  <!-- {mark} ANSIBLE shuffle -->"
+    insertbefore: '^</ossec_config>'
+    block: |2
+        <integration>
+          <name>shuffle</name>
+          <hook_url>http://{{ hostvars[groups['shuffle'][0]]['ansible_host'] }}:3001/api/v1/hooks/{{ shuffle_hook_id }}</hook_url>
+          <rule_id>5712</rule_id>
+          <alert_format>json</alert_format>
+        </integration>
+  notify: Redemarrer Wazuh

@@ -1,0 +1,6 @@
+---
+- name: Relier Wazuh a Shuffle
+  hosts: wazuh
+  become: true
+  roles:
+    - wazuh_shuffle
